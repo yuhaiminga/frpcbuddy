@@ -1,0 +1,22 @@
+# 个人敏感配置与构建态生成文件（禁止提交真实服务器地址与访问秘钥）
+build-configs/personal.json
+default-config.json
+build-flavor.json
+
+# 依赖与构建产物
+node_modules/
+dist/
+dist-*/
+/*.zip
+
+# 本地缓存、运行期数据与日志
+.electron-cache/
+.npm-cache/
+.runtime-data/
+.runtime-test-userdata*/
+*.log
+
+# 杂项与系统文件
+\!ids.has(id))
+.DS_Store
+Thumbs.db

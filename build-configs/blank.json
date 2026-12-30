@@ -1,0 +1,7 @@
+{
+  "frpcPath": "",
+  "serverAddr": "",
+  "serverPort": 7001,
+  "authToken": "",
+  "tunnels": []
+}

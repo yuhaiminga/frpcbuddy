@@ -1,0 +1,26 @@
+{
+  "frpcPath": "",
+  "serverAddr": "YOUR_SERVER_IP_OR_DOMAIN",
+  "serverPort": 7001,
+  "authToken": "YOUR_AUTH_TOKEN",
+  "portOffset": 10000,
+  "allowedPortRange": "6000-6100, 10000-30000",
+  "tunnels": [
+    {
+      "id": "web",
+      "name": "me-web",
+      "type": "http",
+      "localIP": "127.0.0.1",
+      "localPort": 8081,
+      "customDomains": ["example.com"]
+    },
+    {
+      "id": "tcp1",
+      "name": "me-tcp-1",
+      "type": "tcp",
+      "localIP": "127.0.0.1",
+      "localPort": 3000,
+      "remotePort": 6081
+    }
+  ]
+}

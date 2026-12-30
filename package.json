@@ -1,0 +1,61 @@
+{
+  "name": "frpcbuddy",
+  "version": "1.0.0",
+  "description": "frpc 桌面管理器：启动/停止/隧道状态/日志/设置（内置 frpc）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron --no-sandbox .",
+    "test": "node --test tests/*.test.js",
+    "dist": "electron-builder --win --x64"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.frpcbuddy.app",
+    "productName": "FrpcBuddy",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "dist-portable"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "style.css",
+      "renderer.js",
+      "bin/**/*",
+      "build/icon.png",
+      "default-config.json",
+      "build-flavor.json",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "FrpcBuddy-1.0.0.exe"
+    },
+    "portable": {
+      "artifactName": "FrpcBuddy-1.0.0.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FrpcBuddy",
+      "artifactName": "FrpcBuddy-1.0.0.exe",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}
