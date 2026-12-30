@@ -23,6 +23,8 @@ async function launch({
   readOnlyDirPrefixes = [],
   failSaveWithEperm = false,
   flavorJson = null,
+  execPath = path.join(__dirname, 'electron.exe'),
+  existingFiles = [],
 } = {}) {
   const windows = [];
   const trays = [];
@@ -67,7 +69,8 @@ async function launch({
       this.skipTaskbar = false;
       this.focusCalls = 0;
       this.closeEvents = [];
-      this.webContents = { send() {} };
+      this.sent = [];
+      this.webContents = { send: (channel, payload) => this.sent.push({ channel, payload }) };
       windows.push(this);
     }
     loadFile() {}
@@ -123,8 +126,10 @@ async function launch({
   const isReadOnlyPath = file => readOnlyDirPrefixes.some(prefix =>
     path.resolve(file).toLowerCase().startsWith(path.resolve(prefix).toLowerCase()),
   );
+  const existingSet = new Set(existingFiles.map(item => path.resolve(item).toLowerCase()));
   const fakeFs = {
     existsSync: file => {
+      if (existingSet.has(path.resolve(file).toLowerCase())) return true;
       if (flavorJson && path.basename(file) === 'build-flavor.json') return true;
       return ['icon.png', 'frpc.exe'].includes(path.basename(file));
     },
@@ -249,7 +254,7 @@ async function launch({
   vm.runInNewContext(source, {
     __dirname: path.dirname(sourcePath),
     Buffer,
-    process: { platform: 'win32', env: { LOCALAPPDATA: path.join(__dirname, 'fake-localappdata') }, argv, execPath: path.join(__dirname, 'electron.exe') },
+    process: { platform: 'win32', env: { LOCALAPPDATA: path.join(__dirname, 'fake-localappdata') }, argv, execPath },
     setTimeout,
     clearTimeout,
     setInterval,
@@ -720,9 +725,9 @@ test('双维度健康探测返回 frpc 通道状态、错误信息与本地端�
   assert.equal(states['u-ok'].localListening, null);
 });
 
-test('旧版无 enabled 配置自动兼容为默认开启，支持启动自动恢复与静默启动到托盘', async () => {
-  const h = await launch({
-    argv: ['electron', '.', '--silent'],
+test('默认打开软件不自动启动 frpc；仅当用户主动开启 autoRestoreOnStart 时才自动恢复', async () => {
+  // 默认行为：不自动启动，需手动开启
+  const hDefault = await launch({
     initialConfig: {
       serverAddr: '203.0.113.10',
       serverPort: 7001,
@@ -734,15 +739,30 @@ test('旧版无 enabled 配置自动兼容为默认开启，支持启动自动�
   });
   await flush();
   await flush();
+  const defaultCfg = hDefault.invoke('cfg:get');
+  assert.equal(defaultCfg.portOffset, 10000);
+  assert.equal(defaultCfg.autoRestoreOnStart, false);
+  assert.equal(defaultCfg.tunnels[0].enabled, true);
+  assert.equal(hDefault.children.length, 0);
 
-  const cfg = h.invoke('cfg:get');
-  assert.equal(cfg.portOffset, 10000);
-  assert.equal(cfg.tunnels[0].enabled, true);
-  // 静默启动参数隐藏窗口并创建托盘
-  assert.equal(h.window.visible, false);
-  assert.equal(h.trays.length, 1);
-  // 自动恢复上次开启的映射
-  assert.equal(h.children.length, 1);
+  // 开启 autoRestoreOnStart + 静默启动参数 -> 自动恢复并隐藏到托盘
+  const hAuto = await launch({
+    argv: ['electron', '.', '--silent'],
+    initialConfig: {
+      serverAddr: '203.0.113.10',
+      serverPort: 7001,
+      authToken: 'secret',
+      autoRestoreOnStart: true,
+      tunnels: [
+        { id: 'legacy1', name: 'old-tcp', type: 'tcp', localPort: 3000, remotePort: 6081 },
+      ],
+    },
+  });
+  await flush();
+  await flush();
+  assert.equal(hAuto.window.visible, false);
+  assert.equal(hAuto.trays.length, 1);
+  assert.equal(hAuto.children.length, 1);
 });
 
 test('前端页面 DOM 元素 ID、Preload API 契约与苹果风图标资源完整一致', () => {
@@ -766,6 +786,15 @@ test('前端页面 DOM 元素 ID、Preload API 契约与苹果风图标资源完
   // 校验多尺寸苹果图标与 Windows ICO 存在且非空
   assert.ok(fs.statSync(path.join(root, 'build', 'icon.png')).size > 10000);
   assert.ok(fs.statSync(path.join(root, 'build', 'icon.ico')).size > 10000);
+
+  // 校验受追踪前端文件未泄露私有公网 IP，且已清理旧版侧边栏 ID
+  assert.doesNotMatch(html, /47\.104\./);
+  assert.ok(![...htmlIds].some(id => id.startsWith('sidebar-')));
+
+  // 校验 package.json 构建配置未被临时脚本污染
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.doesNotMatch(pkg.build.portable.artifactName, /Setup/i);
+  assert.match(pkg.build.nsis.artifactName, /Setup/i);
 });
 
 test('首选数据目录遭遇 EPERM 不可写时自动降级到可写目录，确保开关与新增正常生效', async () => {
@@ -822,4 +851,193 @@ test('运行时磁盘保存抛出 EPERM 时 IPC 优雅返回失败对象而非�
   }, { isNew: true, autoEnable: true });
   assert.equal(addRes.ok, false);
   assert.match(addRes.msg, /保存配置失败|EPERM/);
+});
+
+test('页面就绪后优先弹出苹果风内嵌关闭弹窗（不弹原生框），支持取消、托盘与退出', async () => {
+  const h = await launch();
+  h.ipcMain.emit('win:rendererReady');
+  h.invoke('frpc:start');
+
+  // 重复点击关闭只推送一次 win:closePrompt，且不触发原生 dialog
+  h.ipcMain.emit('win:close');
+  h.window.close();
+  assert.equal(h.dialogs.length, 0);
+  const prompts = () => h.window.sent.filter(item => item.channel === 'win:closePrompt');
+  assert.equal(prompts().length, 1);
+  assert.equal(prompts()[0].payload.running, true);
+
+  // 取消后可再次弹出
+  await h.invoke('win:closeAction', 'cancel');
+  assert.equal(h.window.visible, true);
+  h.window.close();
+  assert.equal(prompts().length, 2);
+
+  // 选择最小化到托盘
+  const trayRes = await h.invoke('win:closeAction', 'tray');
+  assert.equal(trayRes.ok, true);
+  assert.equal(h.window.visible, false);
+  assert.equal(h.trays.length, 1);
+  assert.equal(h.children[0].killCalls, 0);
+
+  // 恢复窗口后选择直接退出
+  h.trays[0].emit('click');
+  h.window.close();
+  await h.invoke('win:closeAction', 'quit');
+  assert.equal(h.app.quitCalls, 1);
+  assert.equal(h.children[0].killCalls, 1);
+  assert.equal(h.window.destroyed, true);
+});
+
+test('内嵌关闭弹窗选择托盘失败时返回提示并保持窗口可再次关闭', async () => {
+  const h = await launch({ trayFails: true });
+  h.ipcMain.emit('win:rendererReady');
+  h.window.close();
+  const res = await h.invoke('win:closeAction', 'tray');
+  assert.equal(res.ok, false);
+  assert.match(res.msg, /托盘不可用/);
+  assert.equal(h.window.visible, true);
+  h.window.close();
+  assert.equal(h.window.sent.filter(item => item.channel === 'win:closePrompt').length, 2);
+});
+
+test('关闭弹窗勾选记住选择后下次直接执行，且可在应用设置中随时改回询问或直接退出', async () => {
+  const h = await launch();
+  h.ipcMain.emit('win:rendererReady');
+  h.invoke('frpc:start');
+
+  // 1) 勾选记住但点击取消 -> 不修改 closeBehavior
+  h.window.close();
+  await h.invoke('win:closeAction', 'cancel', true);
+  assert.equal(h.invoke('cfg:get').closeBehavior, 'ask');
+
+  // 2) 勾选记住并选最小化到托盘 -> 持久化 closeBehavior='tray'
+  h.window.close();
+  await h.invoke('win:closeAction', 'tray', true);
+  assert.equal(h.invoke('cfg:get').closeBehavior, 'tray');
+  assert.equal(h.window.visible, false);
+  assert.equal(h.trays.length, 1);
+
+  // 3) 恢复窗口后再次点击关闭 -> 不再弹任何询问，直接进托盘
+  h.trays[0].emit('click');
+  const promptCountBefore = h.window.sent.filter(item => item.channel === 'win:closePrompt').length;
+  h.window.close();
+  assert.equal(h.window.sent.filter(item => item.channel === 'win:closePrompt').length, promptCountBefore);
+  assert.equal(h.dialogs.length, 0);
+  assert.equal(h.window.visible, false);
+
+  // 4) 在应用设置中改为直接退出 -> 下次关闭不再弹窗直接退出并停止 frpc
+  h.trays[0].emit('click');
+  const saved = await h.invoke('settings:save', { closeBehavior: 'quit' });
+  assert.equal(saved.ok, true);
+  assert.equal(saved.cfg.closeBehavior, 'quit');
+  h.window.close();
+  assert.equal(h.app.quitCalls, 1);
+  assert.equal(h.children[0].killCalls, 1);
+  assert.equal(h.window.destroyed, true);
+});
+
+test('开机自启通过兼容启动器 Core.exe 运行时，自动将自启目标指向外层启动器 exe', async () => {
+  const launcherExe = path.join(__dirname, 'fake-app', 'FrpcBuddy.exe');
+  const coreExe = path.join(__dirname, 'fake-app', 'FrpcBuddyCore.exe');
+  const h = await launch({
+    execPath: coreExe,
+    existingFiles: [launcherExe],
+  });
+
+  const saved = await h.invoke('settings:save', { launchAtLogin: true });
+  assert.equal(saved.ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.loginItemCalls.at(-1))), {
+    openAtLogin: true,
+    args: ['--silent'],
+    path: launcherExe,
+  });
+});
+
+test('默认手动新增（autoEnable=false）及待机态编辑/删除历史规则均不自动拉起 frpc', async () => {
+  const h = await launch({
+    initialConfig: {
+      serverAddr: '203.0.113.10',
+      serverPort: 7001,
+      authToken: 'secret',
+      autoRestoreOnStart: false,
+      tunnels: [
+        // 模拟旧版未携带 enabled 字段的规则（兼容迁移为 enabled=true，但软件处于待机态）
+        { id: 'legacy-1', name: 'old-a', type: 'tcp', localPort: 8080, remotePort: 18080 },
+        { id: 'legacy-2', name: 'old-b', type: 'tcp', localPort: 3000, remotePort: 13000 },
+      ],
+    },
+  });
+
+  // 1) 默认手动新增（autoEnable=false）-> 以关闭态加入且不启动 frpc
+  const added = await h.invoke('tunnel:upsert', {
+    name: 'manual-add', type: 'tcp', localIP: '127.0.0.1', localPort: 5173, remotePort: 15173,
+  }, { isNew: true, autoEnable: false });
+  assert.equal(added.ok, true);
+  assert.equal(added.tunnel.enabled, false);
+  assert.equal(h.children.length, 0);
+
+  // 2) 待机未运行时编辑历史规则 -> 仅保存不启动 frpc
+  const edited = await h.invoke('tunnel:upsert', {
+    id: 'legacy-1', name: 'old-a-renamed', type: 'tcp', localIP: '127.0.0.1', localPort: 8080, remotePort: 18081, enabled: true,
+  }, { isNew: false });
+  assert.equal(edited.ok, true);
+  assert.equal(h.children.length, 0);
+  assert.equal(edited.cfg.tunnels.find(t => t.id === 'legacy-1').remotePort, 18081);
+
+  // 3) 待机未运行时删除历史规则 -> 仅保存不启动 frpc
+  const deleted = await h.invoke('tunnel:delete', 'legacy-2');
+  assert.equal(deleted.ok, true);
+  assert.equal(h.children.length, 0);
+  assert.equal(deleted.cfg.tunnels.some(t => t.id === 'legacy-2'), false);
+
+  // 4) 手动开启后，删除已关闭规则不触发多余热重载，编辑活跃规则触发热重载
+  await h.invoke('runner:resumeAll');
+  assert.equal(h.children.length, 1);
+  const reloadsBefore = h.adminRequests.filter(req => req.path === '/api/reload').length;
+  const delOff = await h.invoke('tunnel:delete', added.tunnel.id);
+  assert.equal(delOff.ok, true);
+  assert.equal(h.adminRequests.filter(req => req.path === '/api/reload').length, reloadsBefore);
+
+  const editActive = await h.invoke('tunnel:upsert', {
+    id: 'legacy-1', name: 'old-a-live', type: 'tcp', localIP: '127.0.0.1', localPort: 8080, remotePort: 18082, enabled: true,
+  }, { isNew: false });
+  assert.equal(editActive.ok, true);
+  assert.equal(h.adminRequests.filter(req => req.path === '/api/reload').length, reloadsBefore + 1);
+});
+
+test('窗口最小化时触发关闭会自动还原并聚焦，确保内嵌关闭弹窗可见不锁死', async () => {
+  const h = await launch();
+  h.ipcMain.emit('win:rendererReady');
+  h.window.minimize();
+  h.window.hide();
+  assert.equal(h.window.minimized, true);
+  assert.equal(h.window.visible, false);
+
+  h.window.close();
+  assert.equal(h.window.minimized, false);
+  assert.equal(h.window.visible, true);
+  assert.equal(h.window.skipTaskbar, false);
+  assert.ok(h.window.focusCalls >= 1);
+  assert.equal(h.window.sent.filter(item => item.channel === 'win:closePrompt').length, 1);
+
+  await h.invoke('win:closeAction', 'cancel');
+  h.window.close();
+  assert.equal(h.window.sent.filter(item => item.channel === 'win:closePrompt').length, 2);
+});
+
+test('托盘不可用时勾选记住最小化到托盘不持久化写死 closeBehavior，仍可重新弹窗退出', async () => {
+  const h = await launch({ trayFails: true });
+  h.ipcMain.emit('win:rendererReady');
+  h.window.close();
+
+  const res = await h.invoke('win:closeAction', 'tray', true);
+  assert.equal(res.ok, false);
+  assert.match(res.msg, /托盘不可用/);
+  assert.equal(h.invoke('cfg:get').closeBehavior, 'ask');
+
+  // 再次关闭依然会弹出内嵌确认框，不会陷入无法退出的死循环
+  h.window.close();
+  assert.equal(h.window.sent.filter(item => item.channel === 'win:closePrompt').length, 2);
+  await h.invoke('win:closeAction', 'quit');
+  assert.equal(h.app.quitCalls, 1);
 });

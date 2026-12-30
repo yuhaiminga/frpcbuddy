@@ -8,61 +8,38 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="app-frame">
-    <!-- 左侧苹果风导航栏 -->
-    <aside id="sidebar" aria-label="侧边导航">
-      <div class="sidebar-drag-header">
-        <div class="brand-lockup">
-          <img class="brand-icon" src="build/icon.png" alt="FrpcBuddy 图标">
-          <div class="brand-copy">
-            <div class="brand-title">FrpcBuddy</div>
-            <div class="brand-sub">端口穿透工具</div>
+  <div class="app-shell">
+    <!-- 苹果一体化顶部导航标题栏（无左侧边栏） -->
+    <header id="titlebar">
+      <div class="titlebar-left">
+        <img class="brand-icon" src="build/icon.png" alt="FrpcBuddy 图标">
+        <div class="brand-copy">
+          <div class="brand-title">FrpcBuddy</div>
+          <div class="brand-status">
+            <span id="topbar-status-dot" class="status-dot"></span>
+            <span id="topbar-status-text">已待命</span>
           </div>
         </div>
       </div>
 
-      <nav id="nav" aria-label="主功能导航">
+      <nav id="nav" class="top-segmented" aria-label="主功能导航">
         <button class="nav-item active" type="button" data-page="home" aria-current="page">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 7h10M13 3l4 4-4 4M17 17H7M11 13l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span>映射中心</span>
+          <span>映射</span>
           <span id="nav-tunnel-badge" class="nav-pill">0/0</span>
         </button>
-
         <button class="nav-item" type="button" data-page="logs">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3.5" y="4.5" width="17" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M7.5 10l2.5 2-2.5 2M12.5 14h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span>运行日志</span>
+          <span>日志</span>
           <span id="nav-log-dot" class="nav-live-dot" aria-hidden="true"></span>
         </button>
-
         <button class="nav-item" type="button" data-page="settings">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span>应用设置</span>
+          <span>设置</span>
         </button>
       </nav>
 
-      <div class="sidebar-spacer"></div>
-
-      <div class="sidebar-status-card">
-        <div class="sidebar-status-row">
-          <span id="sidebar-status-dot" class="status-dot"></span>
-          <span id="sidebar-status-text" class="sidebar-status-label">已停止</span>
-        </div>
-        <div id="sidebar-server-addr" class="sidebar-server-text">未配置服务器</div>
-      </div>
-    </aside>
-
-    <!-- 右侧主内容区 -->
-    <div class="workspace-shell">
-      <header id="titlebar">
-        <div class="titlebar-drag-area"></div>
+      <div class="titlebar-right">
+        <button id="topbar-server-btn" class="server-chip mono" type="button" title="前往服务器设置">
+          <span id="topbar-server-addr">未配置服务器</span>
+        </button>
         <div class="win-ctl" aria-label="窗口控制">
           <button id="wc-min" type="button" title="最小化" aria-label="最小化窗口">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5h9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
@@ -74,275 +51,251 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
           </button>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <main id="pages">
-        <!-- 页面一：映射中心 -->
-        <section id="page-home" class="page active" aria-label="映射中心">
-          <div class="page-header">
-            <div class="page-title-block">
-              <h1>映射中心</h1>
-              <p id="home-subtitle" class="page-subtitle">正在读取配置...</p>
+    <!-- 居中单栏内容画布 -->
+    <main id="pages">
+      <!-- 页面一：端口映射 -->
+      <section id="page-home" class="page active" aria-label="端口映射">
+        <!-- 极简一行胶囊快捷添加条 -->
+        <section class="card quick-bar-card" aria-label="快捷添加端口映射">
+          <form id="quick-add-form" class="quick-bar-row" novalidate>
+            <select id="qa-type" class="compact-select" aria-label="协议类型">
+              <option value="tcp">TCP</option>
+              <option value="udp">UDP</option>
+              <option value="http">HTTP</option>
+              <option value="https">HTTPS</option>
+            </select>
+
+            <input id="qa-local-port" class="compact-input compact-port mono" type="number" min="1" max="65535" inputmode="numeric" placeholder="本地端口 如 8080" aria-label="本地端口" autocomplete="off">
+
+            <span class="quick-arrow" aria-hidden="true">→</span>
+
+            <div id="qa-remote-port-wrap" class="compact-port-wrap">
+              <input id="qa-remote-port" class="compact-input compact-port mono" type="number" min="1" max="65535" inputmode="numeric" placeholder="公网端口 (+10000)" aria-label="服务器公网端口" autocomplete="off">
             </div>
-            <div class="header-actions">
-              <button id="btn-refresh" class="btn btn-icon-only" type="button" title="立即刷新通道与本地端口状态" aria-label="刷新状态">
+
+            <div id="qa-domain-wrap" class="compact-domain-wrap" hidden>
+              <input id="qa-domains" class="compact-input mono" type="text" placeholder="访问域名（逗号分隔）" aria-label="访问域名" autocomplete="off">
+            </div>
+
+            <input id="qa-name" class="compact-input compact-name" type="text" placeholder="备注名称（可选）" aria-label="备注名称" autocomplete="off">
+
+            <button id="btn-quick-add" class="btn btn-primary btn-compact" type="submit">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+              </svg>
+              <span>添加</span>
+            </button>
+          </form>
+
+          <div class="quick-bar-meta">
+            <span id="qa-offset-hint" class="meta-hint">自动偏移：本地端口 +10000（如 8080 → 18080）</span>
+            <button id="btn-toggle-local-ip" class="inline-link" type="button">本地目标：<span id="qa-local-ip-display" class="mono">127.0.0.1</span></button>
+            <div id="qa-local-ip-box" class="inline-ip-editor" hidden>
+              <input id="qa-local-ip" class="mono" type="text" value="127.0.0.1" placeholder="127.0.0.1" aria-label="本地目标 IP" autocomplete="off">
+            </div>
+            <button id="btn-open-batch" class="inline-link ml-auto" type="button">批量导入</button>
+          </div>
+        </section>
+
+        <!-- 纯白分组映射列表 -->
+        <section class="card list-card" aria-label="端口映射列表">
+          <div class="card-toolbar">
+            <div class="toolbar-left">
+              <h1>端口映射</h1>
+              <span id="list-summary" class="count-tag">0 / 0 运行中</span>
+            </div>
+
+            <div class="toolbar-right">
+              <div class="segmented" role="tablist" aria-label="映射状态筛选">
+                <button class="seg-btn active" type="button" data-filter="all" role="tab" aria-selected="true">全部</button>
+                <button class="seg-btn" type="button" data-filter="on" role="tab" aria-selected="false">开启</button>
+                <button class="seg-btn" type="button" data-filter="off" role="tab" aria-selected="false">关闭</button>
+              </div>
+
+              <button id="btn-pause-all" class="btn btn-secondary btn-sm" type="button" hidden>全部暂停</button>
+              <button id="btn-resume-all" class="btn btn-primary btn-sm" type="button" hidden>
+                <span id="btn-resume-label">启动运行</span>
+              </button>
+              <button id="btn-refresh" class="btn btn-icon-only btn-sm" type="button" title="刷新通道与本地端口状态" aria-label="刷新状态">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M20 11a8 8 0 1 0 1.3 4.4M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </button>
-              <button id="btn-open-batch" class="btn btn-secondary" type="button">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M4 7h16M4 12h10M4 17h8M17 13v6M14 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                </svg>
-                <span>批量导入</span>
-              </button>
-              <button id="btn-pause-all" class="btn btn-secondary" type="button" hidden>
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="6.5" y="5.5" width="3.8" height="13" rx="1.4" fill="currentColor"/>
-                  <rect x="13.7" y="5.5" width="3.8" height="13" rx="1.4" fill="currentColor"/>
-                </svg>
-                <span>全部暂停</span>
-              </button>
-              <button id="btn-resume-all" class="btn btn-primary" type="button" hidden>
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M7.5 5.8v12.4a.8.8 0 0 0 1.22.68l9.8-6.2a.8.8 0 0 0 0-1.36l-9.8-6.2a.8.8 0 0 0-1.22.68Z" fill="currentColor"/>
-                </svg>
-                <span id="btn-resume-label">恢复运行</span>
-              </button>
             </div>
           </div>
 
-          <!-- 快捷添加栏 -->
-          <section class="card quick-add-card" aria-label="快捷新增端口映射">
-            <form id="quick-add-form" class="quick-add-row" novalidate>
-              <div class="field field-proto">
-                <label for="qa-type">协议</label>
-                <select id="qa-type">
-                  <option value="tcp">TCP</option>
-                  <option value="udp">UDP</option>
-                  <option value="http">HTTP</option>
-                  <option value="https">HTTPS</option>
-                </select>
-              </div>
+          <div id="home-banner" class="status-banner" hidden>
+            <span id="home-subtitle"></span>
+          </div>
 
-              <div class="field field-port">
-                <label for="qa-local-port">本地端口</label>
-                <input id="qa-local-port" class="mono" type="number" min="1" max="65535" inputmode="numeric" placeholder="如 8080" autocomplete="off">
-              </div>
-
-              <div class="quick-arrow" aria-hidden="true">
-                <svg viewBox="0 0 20 20"><path d="M4 10h12M11.5 5.5L16 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </div>
-
-              <div id="qa-remote-port-wrap" class="field field-port">
-                <label for="qa-remote-port">服务器端口</label>
-                <input id="qa-remote-port" class="mono" type="number" min="1" max="65535" inputmode="numeric" placeholder="如 18080" autocomplete="off">
-              </div>
-
-              <div id="qa-domain-wrap" class="field field-domain" hidden>
-                <label for="qa-domains">访问域名</label>
-                <input id="qa-domains" class="mono" type="text" placeholder="多个域名用逗号分隔" autocomplete="off">
-              </div>
-
-              <div class="field field-name">
-                <label for="qa-name">名称（可选）</label>
-                <input id="qa-name" type="text" placeholder="如 本地后端服务" autocomplete="off">
-              </div>
-
-              <div class="field field-submit">
-                <button id="btn-quick-add" class="btn btn-primary" type="submit">
-                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                  </svg>
-                  <span>添加并开启</span>
-                </button>
-              </div>
-            </form>
-
-            <div class="quick-add-meta">
-              <span id="qa-offset-hint" class="meta-hint">自动偏移：本地端口 +10000（如 8080 → 18080）</span>
-              <span id="qa-range-hint" class="meta-badge" hidden></span>
-              <button id="btn-toggle-local-ip" class="inline-link" type="button">本地目标：<span id="qa-local-ip-display" class="mono">127.0.0.1</span></button>
-              <div id="qa-local-ip-box" class="inline-ip-editor" hidden>
-                <input id="qa-local-ip" class="mono" type="text" value="127.0.0.1" placeholder="127.0.0.1" aria-label="本地目标 IP" autocomplete="off">
-              </div>
-            </div>
-          </section>
-
-          <!-- 端口映射分组列表 -->
-          <section class="card list-card" aria-label="映射列表">
-            <div class="card-toolbar">
-              <div class="toolbar-left">
-                <h2>映射规则</h2>
-                <span id="list-summary" class="count-tag">共 0 条</span>
-              </div>
-              <div class="segmented" role="tablist" aria-label="映射状态筛选">
-                <button class="seg-btn active" type="button" data-filter="all" role="tab" aria-selected="true">全部</button>
-                <button class="seg-btn" type="button" data-filter="on" role="tab" aria-selected="false">已开启</button>
-                <button class="seg-btn" type="button" data-filter="off" role="tab" aria-selected="false">已关闭</button>
-              </div>
-            </div>
-
-            <div id="tunnel-list" class="tunnel-list" aria-live="polite"></div>
-          </section>
+          <div id="tunnel-list" class="tunnel-list" aria-live="polite"></div>
         </section>
+      </section>
 
-        <!-- 页面二：运行日志 -->
-        <section id="page-logs" class="page" aria-label="运行日志">
-          <div class="page-header">
-            <div class="page-title-block">
-              <h1>运行日志</h1>
-              <p id="log-subtitle" class="page-subtitle">实时查看 frpc 连接、热重载与通道运行事件。</p>
+      <!-- 页面二：运行日志 -->
+      <section id="page-logs" class="page" aria-label="运行日志">
+        <section class="card log-card">
+          <div class="card-toolbar">
+            <div class="toolbar-left">
+              <span id="log-stream-badge" class="stream-pill"><span class="status-dot"></span>等待事件</span>
+              <span id="log-count-label" class="count-tag">0 条日志</span>
             </div>
-            <div class="header-actions">
+            <div class="toolbar-right">
               <div class="search-field">
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
                   <path d="M16 16l4.2 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
                 </svg>
-                <input id="log-filter" type="search" placeholder="筛选日志关键词..." aria-label="筛选日志关键词">
+                <input id="log-filter" type="search" placeholder="筛选关键词..." aria-label="筛选日志关键词">
               </div>
-              <button id="btn-copy-logs" class="btn btn-secondary" type="button">复制日志</button>
-              <button id="btn-clear-logs" class="btn btn-secondary" type="button">清空</button>
+              <button id="btn-copy-logs" class="btn btn-secondary btn-sm" type="button">复制</button>
+              <button id="btn-clear-logs" class="btn btn-secondary btn-sm" type="button">清空</button>
             </div>
           </div>
+          <div id="log-box" class="log-terminal" role="log" aria-live="off" aria-label="frpc 实时运行日志"></div>
+        </section>
+      </section>
 
-          <section class="card log-card">
-            <div class="log-card-bar">
-              <span id="log-stream-badge" class="stream-pill"><span class="status-dot"></span>等待事件</span>
-              <span id="log-count-label" class="meta-hint">0 条日志</span>
+      <!-- 页面三：应用设置 -->
+      <section id="page-settings" class="page" aria-label="应用设置">
+        <div class="settings-topbar">
+          <div>
+            <h1>应用设置</h1>
+            <p class="page-subtitle">配置服务器连接、端口偏移与启动关闭偏好。</p>
+          </div>
+          <div class="toolbar-right">
+            <button id="btn-export" class="btn btn-secondary btn-sm" type="button">导出 frpc.toml</button>
+            <button id="btn-save-settings" class="btn btn-primary btn-sm" type="button">保存设置</button>
+          </div>
+        </div>
+
+        <div class="settings-stack">
+          <section class="settings-group">
+            <h2 class="group-title">服务器连接</h2>
+            <div class="card settings-card">
+              <div class="setting-row">
+                <div class="setting-label">
+                  <label for="s-server">服务器地址</label>
+                  <span>部署 frps 的公网 IP 或域名</span>
+                </div>
+                <div class="setting-control">
+                  <input id="s-server" class="mono" type="text" placeholder="例如 203.0.113.10" autocomplete="off">
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <label for="s-serverport">连接端口</label>
+                  <span>frps 监听的客户端通信端口（默认 7001）</span>
+                </div>
+                <div class="setting-control setting-control-sm">
+                  <input id="s-serverport" class="mono" type="number" min="1" max="65535" inputmode="numeric">
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <label for="s-token">访问秘钥</label>
+                  <span>与服务端 auth.token 一致的鉴权令牌</span>
+                </div>
+                <div class="setting-control">
+                  <div class="secret-input">
+                    <input id="s-token" class="mono" type="password" placeholder="输入访问秘钥" autocomplete="off">
+                    <button id="btn-eye" class="eye-btn" type="button" title="显示或隐藏秘钥" aria-label="显示或隐藏访问秘钥" aria-pressed="false">
+                      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                        <circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div id="log-box" class="log-terminal" role="log" aria-live="off" aria-label="frpc 实时运行日志"></div>
           </section>
-        </section>
 
-        <!-- 页面三：应用设置 -->
-        <section id="page-settings" class="page" aria-label="应用设置">
-          <div class="page-header">
-            <div class="page-title-block">
-              <h1>应用设置</h1>
-              <p class="page-subtitle">配置服务器连接、默认端口偏移规则与启动偏好。</p>
+          <section class="settings-group">
+            <h2 class="group-title">端口映射规则</h2>
+            <div class="card settings-card">
+              <div class="setting-row">
+                <div class="setting-label">
+                  <label for="s-offset">默认端口偏移量</label>
+                  <span>填写本地端口时自动加上该值作为公网端口（如 +10000 使 8080 → 18080）</span>
+                </div>
+                <div class="setting-control setting-control-sm">
+                  <input id="s-offset" class="mono" type="number" min="-65534" max="65534" inputmode="numeric">
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <label for="s-allowed-range">服务器允许公网端口范围（可选）</label>
+                  <span>例如 10000-20000；留空表示不限制</span>
+                </div>
+                <div class="setting-control">
+                  <input id="s-allowed-range" class="mono" type="text" placeholder="留空不限制，如 10000-20000" autocomplete="off">
+                </div>
+              </div>
             </div>
-            <div class="header-actions">
-              <button id="btn-export" class="btn btn-secondary" type="button">导出 frpc.toml</button>
-              <button id="btn-save-settings" class="btn btn-primary" type="button">保存设置</button>
+          </section>
+
+          <section class="settings-group">
+            <h2 class="group-title">启动与系统</h2>
+            <div class="card settings-card">
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span class="setting-name">关闭窗口时</span>
+                  <span>设置点击窗口关闭按钮后的默认行为</span>
+                </div>
+                <div class="setting-control setting-control-auto">
+                  <div id="s-close-behavior" class="segmented" role="radiogroup" aria-label="关闭窗口时的默认行为">
+                    <button class="seg-btn active" type="button" data-close-mode="ask" role="radio" aria-checked="true">每次询问</button>
+                    <button class="seg-btn" type="button" data-close-mode="tray" role="radio" aria-checked="false">最小化到托盘</button>
+                    <button class="seg-btn" type="button" data-close-mode="quit" role="radio" aria-checked="false">直接退出</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span class="setting-name">启动软件时自动恢复上次开启的映射</span>
+                  <span>默认关闭，开启后重新打开软件会自动拉起上次未暂停的映射</span>
+                </div>
+                <div class="setting-control setting-control-auto">
+                  <button id="s-auto-restore" class="apple-switch" type="button" role="switch" aria-checked="false" aria-label="启动软件时自动恢复上次开启的映射">
+                    <span class="switch-knob"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span class="setting-name">开机自启并静默最小化到托盘</span>
+                  <span>登录 Windows 后自动在右下角系统托盘待命</span>
+                </div>
+                <div class="setting-control setting-control-auto">
+                  <button id="s-launch-login" class="apple-switch" type="button" role="switch" aria-checked="false" aria-label="开机自启并静默最小化到托盘">
+                    <span class="switch-knob"></span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-label">
+                  <span class="setting-name">运行配置路径</span>
+                  <span id="toml-path" class="mono path-value" title="">尚未生成</span>
+                </div>
+                <div class="setting-control setting-control-auto">
+                  <span class="meta-hint">内置 frpc v0.61.1</span>
+                </div>
+              </div>
             </div>
-          </div>
-
-          <div class="settings-stack">
-            <!-- 分组一：服务器连接 -->
-            <section class="settings-group">
-              <h2 class="group-title">服务器连接</h2>
-              <div class="card settings-card">
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <label for="s-server">服务器地址</label>
-                    <span>部署 frps 的公网 IP 或域名</span>
-                  </div>
-                  <div class="setting-control">
-                    <input id="s-server" class="mono" type="text" placeholder="例如 203.0.113.10 或 frp.example.com" autocomplete="off">
-                  </div>
-                </div>
-
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <label for="s-serverport">连接端口</label>
-                    <span>frps 监听的客户端通信端口（默认 7001）</span>
-                  </div>
-                  <div class="setting-control setting-control-sm">
-                    <input id="s-serverport" class="mono" type="number" min="1" max="65535" inputmode="numeric">
-                  </div>
-                </div>
-
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <label for="s-token">访问秘钥</label>
-                    <span>与服务端 auth.token 一致的鉴权令牌</span>
-                  </div>
-                  <div class="setting-control">
-                    <div class="secret-input">
-                      <input id="s-token" class="mono" type="password" placeholder="输入访问秘钥" autocomplete="off">
-                      <button id="btn-eye" class="eye-btn" type="button" title="显示或隐藏秘钥" aria-label="显示或隐藏访问秘钥" aria-pressed="false">
-                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                          <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
-                          <circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- 分组二：端口映射规则 -->
-            <section class="settings-group">
-              <h2 class="group-title">端口映射规则</h2>
-              <div class="card settings-card">
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <label for="s-offset">默认端口偏移量</label>
-                    <span>新增映射填写本地端口时，自动加上该数值作为公网端口（如 +10000 使 8080 → 18080）</span>
-                  </div>
-                  <div class="setting-control setting-control-sm">
-                    <input id="s-offset" class="mono" type="number" min="-65534" max="65534" inputmode="numeric">
-                  </div>
-                </div>
-
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <label for="s-allowed-range">服务器允许公网端口范围（可选）</label>
-                    <span>例如 10000-20000 或 6000-7000, 10000-20000；留空表示不限制</span>
-                  </div>
-                  <div class="setting-control">
-                    <input id="s-allowed-range" class="mono" type="text" placeholder="留空不限制，如 10000-20000" autocomplete="off">
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <!-- 分组三：启动与系统 -->
-            <section class="settings-group">
-              <h2 class="group-title">启动与系统</h2>
-              <div class="card settings-card">
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <span class="setting-name">启动软件时自动恢复上次开启的映射</span>
-                    <span>重新打开 FrpcBuddy 时，自动拉起上次未暂停的已开启映射</span>
-                  </div>
-                  <div class="setting-control setting-control-auto">
-                    <button id="s-auto-restore" class="apple-switch" type="button" role="switch" aria-checked="true" aria-label="启动软件时自动恢复上次开启的映射">
-                      <span class="switch-knob"></span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <span class="setting-name">开机自启并静默最小化到托盘</span>
-                    <span>登录 Windows 后自动在右下角托盘静默运行</span>
-                  </div>
-                  <div class="setting-control setting-control-auto">
-                    <button id="s-launch-login" class="apple-switch" type="button" role="switch" aria-checked="false" aria-label="开机自启并静默最小化到托盘">
-                      <span class="switch-knob"></span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="setting-row">
-                  <div class="setting-label">
-                    <span class="setting-name">运行配置路径</span>
-                    <span id="toml-path" class="mono path-value" title="">尚未生成</span>
-                  </div>
-                  <div class="setting-control setting-control-auto">
-                    <span class="meta-hint">内置 frpc v0.61.1</span>
-                  </div>
-                </div>
-              </div>
-            </section>
-          </div>
-        </section>
-      </main>
-    </div>
+          </section>
+        </div>
+      </section>
+    </main>
   </div>
 
   <!-- 编辑映射弹窗 -->
@@ -391,8 +344,8 @@
         </div>
         <div id="edit-error" class="inline-error" hidden></div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" type="button" data-close-modal="modal-edit">取消</button>
-          <button id="btn-edit-save" class="btn btn-primary" type="submit">保存修改</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-edit">取消</button>
+          <button id="btn-edit-save" class="btn btn-primary btn-sm" type="submit">保存修改</button>
         </div>
       </form>
     </div>
@@ -423,16 +376,55 @@
           <div class="field field-span-2">
             <label for="ba-input">端口列表（逗号、空格或换行分隔）</label>
             <textarea id="ba-input" class="mono" rows="3" placeholder="直接填本地端口按偏移推算，例如：8080, 3000, 5173&#10;或指定映射关系（本地->公网），例如：8080->18080, 3000:13000"></textarea>
-            <p id="ba-help" class="field-hint">批量导入的映射默认处于关闭状态，导入后可在映射中心按需逐条开启。</p>
+            <p id="ba-help" class="field-hint">批量导入的映射默认处于关闭状态，导入后按需手动开启。</p>
           </div>
         </div>
         <div id="batch-preview" class="batch-preview" hidden></div>
         <div id="batch-error" class="inline-error" hidden></div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" type="button" data-close-modal="modal-batch">取消</button>
-          <button id="btn-batch-submit" class="btn btn-primary" type="submit">导入到列表</button>
+          <button class="btn btn-secondary btn-sm" type="button" data-close-modal="modal-batch">取消</button>
+          <button id="btn-batch-submit" class="btn btn-primary btn-sm" type="submit">导入到列表</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- 苹果极简关闭确认 Alert -->
+  <div id="modal-close" class="modal-backdrop" hidden>
+    <div class="alert-sheet" role="alertdialog" aria-modal="true" aria-labelledby="close-alert-title" aria-describedby="close-alert-desc">
+      <div class="alert-visual">
+        <img class="alert-app-icon" src="build/icon.png" alt="" aria-hidden="true">
+      </div>
+      <h3 id="close-alert-title" class="alert-title">关闭 FrpcBuddy</h3>
+      <p id="close-alert-desc" class="alert-desc">最小化到托盘后可在后台继续运行映射，直接退出将停止所有穿透连接。</p>
+      <label class="alert-remember">
+        <input id="chk-close-remember" type="checkbox">
+        <span>记住我的选择</span>
+      </label>
+      <div class="alert-actions-stack">
+        <button id="btn-close-tray" class="btn btn-primary alert-btn" type="button">最小化到托盘</button>
+        <button id="btn-close-quit" class="btn btn-danger-soft alert-btn" type="button">直接退出</button>
+        <button id="btn-close-cancel" class="btn btn-ghost-fill alert-btn" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 苹果极简删除确认 Alert -->
+  <div id="modal-confirm" class="modal-backdrop" hidden>
+    <div class="alert-sheet" role="alertdialog" aria-modal="true" aria-labelledby="confirm-alert-title" aria-describedby="confirm-alert-desc">
+      <div class="alert-visual">
+        <div class="alert-badge-danger" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4.5 7h15M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M7 7l.8 11.5a1.8 1.8 0 0 0 1.8 1.7h4.8a1.8 1.8 0 0 0 1.8-1.7L17 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <h3 id="confirm-alert-title" class="alert-title">删除映射？</h3>
+      <p id="confirm-alert-desc" class="alert-desc">删除后将立即移除该规则。</p>
+      <div class="alert-actions-row">
+        <button id="btn-confirm-cancel" class="btn btn-ghost-fill alert-btn" type="button">取消</button>
+        <button id="btn-confirm-ok" class="btn btn-danger alert-btn" type="button">删除</button>
+      </div>
     </div>
   </div>
 

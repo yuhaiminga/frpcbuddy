@@ -4,7 +4,7 @@
   "serverPort": 7001,
   "authToken": "YOUR_AUTH_TOKEN",
   "portOffset": 10000,
-  "allowedPortRange": "6000-6100, 10000-30000",
+  "allowedPortRange": "",
   "tunnels": [
     {
       "id": "web",
@@ -12,7 +12,8 @@
       "type": "http",
       "localIP": "127.0.0.1",
       "localPort": 8081,
-      "customDomains": ["example.com"]
+      "customDomains": ["example.com"],
+      "enabled": false
     },
     {
       "id": "tcp1",
@@ -20,7 +21,8 @@
       "type": "tcp",
       "localIP": "127.0.0.1",
       "localPort": 3000,
-      "remotePort": 6081
+      "remotePort": 6081,
+      "enabled": false
     }
   ]
 }

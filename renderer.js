@@ -26,6 +26,7 @@ const state = {
   togglingIds: new Set(),
   qaManualRemote: false,
   editingId: null,
+  confirmResolver: null,
 };
 
 const SVG = {
@@ -107,16 +108,23 @@ function activatePage(page) {
   });
   if (page === 'home') renderHome();
   if (page === 'logs') renderLogs();
-  if (page === 'settings') renderSettings();
+  if (page === 'settings') {
+    // 切入设置页时重新拉取最新配置，确保在关闭弹窗里勾选的“记住选择”即时回显。
+    api.getCfg().then(cfg => {
+      if (cfg) state.cfg = cfg;
+      renderSettings();
+    }).catch(() => renderSettings());
+  }
 }
 
 navItems.forEach(btn => btn.addEventListener('click', () => activatePage(btn.dataset.page)));
+$('topbar-server-btn').addEventListener('click', () => activatePage('settings'));
 
-// 分段筛选器
-document.querySelectorAll('.seg-btn').forEach(btn => {
+// 分段筛选器（仅作用于映射中心的筛选按钮，不干扰设置页分段控件）
+document.querySelectorAll('.seg-btn[data-filter]').forEach(btn => {
   btn.addEventListener('click', () => {
     state.filter = btn.dataset.filter;
-    document.querySelectorAll('.seg-btn').forEach(item => {
+    document.querySelectorAll('.seg-btn[data-filter]').forEach(item => {
       const active = item.dataset.filter === state.filter;
       item.classList.toggle('active', active);
       item.setAttribute('aria-selected', String(active));
@@ -125,7 +133,7 @@ document.querySelectorAll('.seg-btn').forEach(btn => {
   });
 });
 
-// ---------- 侧边栏与全局状态渲染 ----------
+// ---------- 顶栏与全局状态渲染 ----------
 function renderChrome() {
   if (!state.cfg) return;
   const st = state.status;
@@ -136,63 +144,53 @@ function renderChrome() {
   $('nav-tunnel-badge').textContent = `${activeCount}/${tunnels.length}`;
   $('nav-log-dot').classList.toggle('running', Boolean(st.running));
 
-  const dot = $('sidebar-status-dot');
+  const dot = $('topbar-status-dot');
   dot.className = 'status-dot';
   if (st.running) {
     dot.classList.add('running');
-    $('sidebar-status-text').textContent = `运行中 · ${enabledCount} 条`;
+    $('topbar-status-text').textContent = `运行中 · ${enabledCount} 条`;
   } else if (st.paused && enabledCount > 0) {
     dot.classList.add('paused');
-    $('sidebar-status-text').textContent = `已暂停 · 记住 ${enabledCount} 条`;
+    $('topbar-status-text').textContent = `已暂停 · ${enabledCount} 条`;
   } else {
-    $('sidebar-status-text').textContent = '已停止';
+    $('topbar-status-text').textContent = '已待命';
   }
 
-  $('sidebar-server-addr').textContent = state.cfg.serverAddr
-    ? `${state.cfg.serverAddr}:${state.cfg.serverPort}`
-    : '尚未配置服务器';
+  $('topbar-server-addr').textContent = state.cfg.serverAddr
+    ? `${state.cfg.serverAddr}`
+    : '未配置服务器';
 }
 
 function renderHomeHeader() {
   if (!state.cfg) return;
   const st = state.status;
   const enabledCount = (state.cfg.tunnels || []).filter(item => item.enabled).length;
+  const missingServer = !state.cfg.serverAddr;
 
   const pauseBtn = $('btn-pause-all');
   const resumeBtn = $('btn-resume-all');
+  const banner = $('home-banner');
   const subtitle = $('home-subtitle');
 
   if (st.running) {
-    const pidPart = st.pid ? ` · PID ${st.pid}` : '';
-    subtitle.textContent = `已连接 ${state.cfg.serverAddr}:${state.cfg.serverPort} · ${enabledCount} 条映射运行中${pidPart}`;
+    banner.hidden = true;
     pauseBtn.hidden = false;
     resumeBtn.hidden = true;
   } else if (st.paused && enabledCount > 0) {
-    subtitle.textContent = `已暂停全部映射（保留 ${enabledCount} 条勾选，点击右侧可一键恢复，或单点某条直接启动）`;
+    subtitle.textContent = `已暂停全部映射（保留 ${enabledCount} 条勾选，可点右侧一键恢复或单独拨开某条）`;
+    banner.hidden = false;
     pauseBtn.hidden = true;
     resumeBtn.hidden = false;
     $('btn-resume-label').textContent = `恢复运行 (${enabledCount})`;
-  } else if (enabledCount > 0) {
-    subtitle.textContent = state.cfg.serverAddr
-      ? `已有 ${enabledCount} 条映射勾选启用，点击右侧按钮立即启动`
-      : '请先前往“应用设置”填写服务器地址后即可启动穿透';
-    pauseBtn.hidden = true;
-    resumeBtn.hidden = false;
-    $('btn-resume-label').textContent = `启动运行 (${enabledCount})`;
   } else {
-    subtitle.textContent = '所有映射均已关闭，拨动下方任意开关即可自动启动并热更新。';
+    banner.hidden = !missingServer;
+    if (missingServer) subtitle.textContent = '尚未填写服务器地址，请先前往顶部“设置”完成配置。';
     pauseBtn.hidden = true;
-    resumeBtn.hidden = true;
+    resumeBtn.hidden = enabledCount === 0;
+    if (enabledCount > 0) $('btn-resume-label').textContent = `启动运行 (${enabledCount})`;
   }
 
   $('qa-offset-hint').textContent = formatOffsetLabel();
-  const rangeBadge = $('qa-range-hint');
-  if (state.cfg.allowedPortRange) {
-    rangeBadge.textContent = `允许公网端口：${state.cfg.allowedPortRange}`;
-    rangeBadge.hidden = false;
-  } else {
-    rangeBadge.hidden = true;
-  }
 }
 
 // 计算单条映射的健康度胶囊文案与样式
@@ -230,12 +228,13 @@ function renderTunnelList() {
   if (!state.cfg) return;
   const list = $('tunnel-list');
   const all = state.cfg.tunnels || [];
-  const enabledCount = all.filter(item => item.enabled).length;
-  $('list-summary').textContent = `共 ${all.length} 条 · 已开启 ${enabledCount} 条`;
+  const activeCount = state.status.running ? all.filter(item => item.enabled).length : 0;
+  $('list-summary').textContent = `${activeCount} / ${all.length} 运行中`;
 
   const visible = all.filter(item => {
-    if (state.filter === 'on') return item.enabled;
-    if (state.filter === 'off') return !item.enabled;
+    const isRunningItem = Boolean(item.enabled && state.status.running);
+    if (state.filter === 'on') return isRunningItem;
+    if (state.filter === 'off') return !isRunningItem;
     return true;
   });
 
@@ -244,7 +243,7 @@ function renderTunnelList() {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     const msg = all.length === 0
-      ? '还没有端口映射，在上方输入本地端口（例如 8080）即可一键创建并开启。'
+      ? '还没有端口映射，在上方输入本地端口（例如 8080）添加后，按需拨动开关开启。'
       : '当前筛选条件下没有映射规则。';
     empty.innerHTML = `${SVG.empty}<p></p>`;
     empty.querySelector('p').textContent = msg;
@@ -253,7 +252,7 @@ function renderTunnelList() {
   }
 
   const fragment = document.createDocumentFragment();
-  const isGlobalPaused = Boolean(state.status.paused);
+  const isStandby = !state.status.running;
 
   visible.forEach(tunnel => {
     const health = resolveTunnelHealth(tunnel);
@@ -290,10 +289,29 @@ function renderTunnelList() {
     const arrowSpan = document.createElement('span');
     arrowSpan.className = 'route-arrow';
     arrowSpan.textContent = '→';
-    const pubSpan = document.createElement('span');
-    pubSpan.className = 'route-public';
-    pubSpan.textContent = getPublicAddress(tunnel);
-    route.append(localSpan, arrowSpan, pubSpan);
+    const pubBtn = document.createElement('button');
+    pubBtn.type = 'button';
+    pubBtn.className = 'route-public-btn mono';
+    pubBtn.title = '点击复制公网访问地址';
+    pubBtn.textContent = getPublicAddress(tunnel);
+    const triggerCopy = async copyIconBtn => {
+      const text = getCopyableAddress(tunnel);
+      if (!text) {
+        toast('暂无可复制的公网地址');
+        return;
+      }
+      await api.copyText(text);
+      if (copyIconBtn) {
+        copyIconBtn.classList.add('copied');
+        copyIconBtn.innerHTML = SVG.check;
+        setTimeout(() => {
+          copyIconBtn.classList.remove('copied');
+          copyIconBtn.innerHTML = SVG.copy;
+        }, 1200);
+      }
+      toast(`已复制 ${text}`);
+    };
+    route.append(localSpan, arrowSpan, pubBtn);
 
     info.append(headline, route);
 
@@ -307,6 +325,9 @@ function renderTunnelList() {
     const actions = document.createElement('div');
     actions.className = 'tunnel-actions';
 
+    const iconGroup = document.createElement('div');
+    iconGroup.className = 'row-icon-group';
+
     // 复制公网地址
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
@@ -314,21 +335,8 @@ function renderTunnelList() {
     copyBtn.title = '复制公网访问地址';
     copyBtn.setAttribute('aria-label', `复制 ${tunnel.name} 的公网访问地址`);
     copyBtn.innerHTML = SVG.copy;
-    copyBtn.addEventListener('click', async () => {
-      const text = getCopyableAddress(tunnel);
-      if (!text) {
-        toast('暂无可复制的公网地址');
-        return;
-      }
-      await api.copyText(text);
-      copyBtn.classList.add('copied');
-      copyBtn.innerHTML = SVG.check;
-      toast(`已复制 ${text}`);
-      setTimeout(() => {
-        copyBtn.classList.remove('copied');
-        copyBtn.innerHTML = SVG.copy;
-      }, 1200);
-    });
+    copyBtn.addEventListener('click', () => void triggerCopy(copyBtn));
+    pubBtn.addEventListener('click', () => void triggerCopy(copyBtn));
 
     // 编辑映射
     const editBtn = document.createElement('button');
@@ -348,21 +356,23 @@ function renderTunnelList() {
     delBtn.innerHTML = SVG.trash;
     delBtn.addEventListener('click', () => handleDeleteTunnel(tunnel));
 
-    // 单条独立 Apple Switch 开关
+    iconGroup.append(copyBtn, editBtn, delBtn);
+
+    // 单条独立 Apple Switch 开关（未运行时滑块左置，点击仅开启此条）
     const sw = document.createElement('button');
     sw.type = 'button';
-    sw.className = `apple-switch${isGlobalPaused && tunnel.enabled ? ' is-paused' : ''}`;
+    sw.className = 'apple-switch';
     sw.setAttribute('role', 'switch');
-    sw.setAttribute('aria-checked', String(Boolean(tunnel.enabled)));
-    sw.setAttribute('aria-label', `${tunnel.enabled ? '关闭' : '开启'}映射 ${tunnel.name}`);
-    sw.title = isGlobalPaused && tunnel.enabled
-      ? '当前处于全局暂停，点击仅开启此条或点顶部“恢复运行”还原全部'
-      : (tunnel.enabled ? '点击关闭此条映射' : '点击开启此条映射');
+    sw.setAttribute('aria-checked', String(Boolean(tunnel.enabled && state.status.running)));
+    sw.setAttribute('aria-label', `${tunnel.enabled && state.status.running ? '关闭' : '开启'}映射 ${tunnel.name}`);
+    sw.title = isStandby && tunnel.enabled
+      ? '当前未启动，点击仅开启此条或点顶部按钮恢复全部'
+      : (tunnel.enabled && state.status.running ? '点击关闭此条映射' : '点击开启此条映射');
     sw.disabled = state.togglingIds.has(tunnel.id);
     sw.innerHTML = '<span class="switch-knob"></span>';
     sw.addEventListener('click', () => handleToggleTunnel(tunnel));
 
-    actions.append(copyBtn, editBtn, delBtn, sw);
+    actions.append(iconGroup, sw);
     row.append(info, actions);
     fragment.appendChild(row);
   });
@@ -444,7 +454,7 @@ $('quick-add-form').addEventListener('submit', async event => {
   try {
     const res = await api.upsertTunnel(
       { name, type, localIP, localPort, remotePort, customDomains },
-      { isNew: true, autoEnable: true },
+      { isNew: true, autoEnable: false },
     );
     if (!res || !res.ok) {
       toast((res && res.msg) || '新增映射失败');
@@ -459,11 +469,7 @@ $('quick-add-form').addEventListener('submit', async event => {
     state.qaManualRemote = false;
     renderHome();
 
-    if (res.downgraded && res.notice) {
-      toast(res.notice);
-    } else {
-      toast(`已添加并开启「${name}」`);
-    }
+    toast(`已添加「${name}」，拨动开关即可手动开启`);
   } catch (error) {
     toast(`新增映射失败：${error.message}`);
   } finally {
@@ -475,9 +481,9 @@ $('quick-add-form').addEventListener('submit', async event => {
 // ---------- 单条开关、删除、暂停/恢复 ----------
 async function handleToggleTunnel(tunnel) {
   if (state.togglingIds.has(tunnel.id)) return;
-  const isPaused = Boolean(state.status.paused);
-  // 处于“全部暂停”时，若点原本待恢复的条目开关，按用户预期直接单条拉起此条。
-  const nextEnabled = isPaused ? true : !tunnel.enabled;
+  const isStandby = !state.status.running;
+  // 全局未运行时点击任意开关，均视为手动仅开启此条；运行中则正常切换开/关。
+  const nextEnabled = isStandby ? true : !tunnel.enabled;
 
   state.togglingIds.add(tunnel.id);
   renderTunnelList();
@@ -494,8 +500,8 @@ async function handleToggleTunnel(tunnel) {
     if (res.status) applyStatus(res.status);
     renderHome();
 
-    if (isPaused) {
-      toast(`已仅开启「${tunnel.name}」`);
+    if (isStandby) {
+      toast(`已开启「${tunnel.name}」`);
     } else if (nextEnabled) {
       toast(res.action === 'reloaded' ? `已热开启「${tunnel.name}」（其他映射不断线）` : `已开启「${tunnel.name}」`);
     } else {
@@ -509,9 +515,74 @@ async function handleToggleTunnel(tunnel) {
   }
 }
 
+// 苹果极简确认框（替代浏览器原生 window.confirm）
+function askConfirm({ title, desc, okText = '删除' }) {
+  return new Promise(resolve => {
+    state.confirmResolver = resolve;
+    $('confirm-alert-title').textContent = title;
+    $('confirm-alert-desc').textContent = desc;
+    $('btn-confirm-ok').textContent = okText;
+    $('modal-confirm').hidden = false;
+    $('btn-confirm-cancel').focus();
+  });
+}
+
+function finishConfirm(confirmed) {
+  $('modal-confirm').hidden = true;
+  const resolve = state.confirmResolver;
+  state.confirmResolver = null;
+  if (resolve) resolve(Boolean(confirmed));
+}
+
+$('btn-confirm-cancel').addEventListener('click', () => finishConfirm(false));
+$('btn-confirm-ok').addEventListener('click', () => finishConfirm(true));
+$('modal-confirm').addEventListener('click', event => {
+  if (event.target === $('modal-confirm')) finishConfirm(false);
+});
+
+// 苹果极简关闭确认框（替代 Windows 原生消息框）
+function openClosePrompt(info = {}) {
+  const running = Boolean(info.running);
+  const count = Number(info.enabledCount) || 0;
+  $('close-alert-desc').textContent = running && count > 0
+    ? `当前有 ${count} 条映射正在运行。最小化到托盘可在后台继续穿透，直接退出将停止所有映射。`
+    : '最小化到托盘后可从右下角系统托盘随时恢复，或直接退出程序。';
+  $('chk-close-remember').checked = false;
+  $('modal-close').hidden = false;
+  $('btn-close-tray').focus();
+}
+
+async function resolveClosePrompt(action) {
+  const remember = action !== 'cancel' && $('chk-close-remember').checked;
+  $('modal-close').hidden = true;
+  try {
+    const res = await api.submitCloseAction(action, remember);
+    if (res && res.ok && remember && state.cfg && (action === 'tray' || action === 'quit')) {
+      state.cfg.closeBehavior = action;
+      // 同步更新设置页中的关闭行为分段控件，避免停留在设置页时后续点击保存用旧值覆盖。
+      setCloseBehaviorUI(action);
+    }
+    if (res && !res.ok && res.msg) toast(res.msg);
+  } catch (error) {
+    toast(`操作失败：${error.message}`);
+  }
+}
+
+$('btn-close-tray').addEventListener('click', () => void resolveClosePrompt('tray'));
+$('btn-close-quit').addEventListener('click', () => void resolveClosePrompt('quit'));
+$('btn-close-cancel').addEventListener('click', () => void resolveClosePrompt('cancel'));
+$('modal-close').addEventListener('click', event => {
+  if (event.target === $('modal-close')) void resolveClosePrompt('cancel');
+});
+
 async function handleDeleteTunnel(tunnel) {
   if (state.busy) return;
-  if (!window.confirm(`确定删除映射「${tunnel.name}」吗？`)) return;
+  const confirmed = await askConfirm({
+    title: `删除映射「${tunnel.name}」？`,
+    desc: `${tunnel.localIP || '127.0.0.1'}:${tunnel.localPort} → ${getPublicAddress(tunnel)}，删除后不可恢复。`,
+    okText: '删除',
+  });
+  if (!confirmed) return;
   state.busy = true;
   try {
     const res = await api.deleteTunnel(tunnel.id);
@@ -603,6 +674,14 @@ document.querySelectorAll('[data-close-modal]').forEach(btn => {
 
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
+    if (!$('modal-close').hidden) {
+      void resolveClosePrompt('cancel');
+      return;
+    }
+    if (!$('modal-confirm').hidden) {
+      finishConfirm(false);
+      return;
+    }
     closeModal('modal-edit');
     closeModal('modal-batch');
   }
@@ -667,7 +746,8 @@ $('edit-form').addEventListener('submit', async event => {
     if (res.status) applyStatus(res.status);
     closeModal('modal-edit');
     renderHome();
-    toast(origin.enabled ? '修改已保存并热重载生效' : '映射已更新');
+    const reloaded = Boolean(state.status.running && res.tunnel && res.tunnel.enabled);
+    toast(reloaded ? '修改已保存并热重载生效' : '映射已更新');
   } catch (error) {
     $('edit-error').textContent = `保存失败：${error.message}`;
     $('edit-error').hidden = false;
@@ -888,6 +968,24 @@ function getSwitchValue(id) {
   });
 });
 
+function setCloseBehaviorUI(mode) {
+  const value = ['ask', 'tray', 'quit'].includes(mode) ? mode : 'ask';
+  document.querySelectorAll('#s-close-behavior .seg-btn').forEach(btn => {
+    const active = btn.dataset.closeMode === value;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-checked', String(active));
+  });
+}
+
+function getCloseBehaviorUI() {
+  const active = document.querySelector('#s-close-behavior .seg-btn.active');
+  return (active && active.dataset.closeMode) || 'ask';
+}
+
+document.querySelectorAll('#s-close-behavior .seg-btn').forEach(btn => {
+  btn.addEventListener('click', () => setCloseBehaviorUI(btn.dataset.closeMode));
+});
+
 function renderSettings() {
   if (!state.cfg) return;
   $('s-server').value = state.cfg.serverAddr || '';
@@ -895,7 +993,8 @@ function renderSettings() {
   $('s-token').value = state.cfg.authToken || '';
   $('s-offset').value = getPortOffset();
   $('s-allowed-range').value = state.cfg.allowedPortRange || '';
-  setSwitchValue('s-auto-restore', state.cfg.autoRestoreOnStart !== false);
+  setCloseBehaviorUI(state.cfg.closeBehavior || 'ask');
+  setSwitchValue('s-auto-restore', Boolean(state.cfg.autoRestoreOnStart));
   setSwitchValue('s-launch-login', Boolean(state.cfg.launchAtLogin));
 
   api.tomlPath().then(file => {
@@ -933,6 +1032,7 @@ function collectSettingsPatch() {
     authToken: $('s-token').value.trim(),
     portOffset,
     allowedPortRange: $('s-allowed-range').value.trim(),
+    closeBehavior: getCloseBehaviorUI(),
     autoRestoreOnStart: getSwitchValue('s-auto-restore'),
     launchAtLogin: getSwitchValue('s-launch-login'),
   };
@@ -1015,6 +1115,7 @@ api.onLog((line, entry) => {
 });
 
 api.onStatus(next => applyStatus(next));
+api.onClosePrompt(info => openClosePrompt(info));
 
 // ---------- 初始化 ----------
 (async () => {
@@ -1024,6 +1125,7 @@ api.onStatus(next => applyStatus(next));
     applyStatus(current, { initial: true });
     syncQuickAddTypeUI();
     renderHome();
+    api.notifyRendererReady();
   } catch (error) {
     toast(`初始化失败：${error.message}`);
   }

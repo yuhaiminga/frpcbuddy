@@ -18,7 +18,7 @@
     "productName": "FrpcBuddy",
     "electronDist": "node_modules/electron/dist",
     "directories": {
-      "output": "dist-portable"
+      "output": "dist"
     },
     "files": [
       "main.js",
@@ -40,12 +40,17 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
         }
-      ],
-      "artifactName": "FrpcBuddy-1.0.0.exe"
+      ]
     },
     "portable": {
-      "artifactName": "FrpcBuddy-1.0.0.exe"
+      "artifactName": "${productName}-${version}.exe"
     },
     "nsis": {
       "oneClick": false,
@@ -54,8 +59,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "FrpcBuddy",
-      "artifactName": "FrpcBuddy-1.0.0.exe",
+      "artifactName": "${productName}-Setup-${version}.exe",
       "deleteAppDataOnUninstall": false
-    }
+    },
+    "afterPack": "./build/after-pack.cjs"
   }
 }

@@ -40,8 +40,15 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('frpc:status', listener);
     return () => ipcRenderer.removeListener('frpc:status', listener);
   },
+  onClosePrompt: (cb) => {
+    const listener = (_event, info) => cb(info);
+    ipcRenderer.on('win:closePrompt', listener);
+    return () => ipcRenderer.removeListener('win:closePrompt', listener);
+  },
 
   // 窗口与外部链接
+  notifyRendererReady: () => ipcRenderer.send('win:rendererReady'),
+  submitCloseAction: (action, remember = false) => ipcRenderer.invoke('win:closeAction', action, remember),
   min: () => ipcRenderer.send('win:min'),
   max: () => ipcRenderer.send('win:max'),
   close: () => ipcRenderer.send('win:close'),

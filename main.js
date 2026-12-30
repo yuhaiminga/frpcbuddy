@@ -17,6 +17,15 @@ if (typeof process !== 'undefined' && process.platform === 'win32'
 }
 
 const VALID_TYPES = new Set(['tcp', 'udp', 'http', 'https']);
+// 关闭窗口时的可选行为枚举（统一约束配置读写与分支判断，避免裸字符串散落）。
+const CLOSE_BEHAVIOR = Object.freeze({
+  ASK: 'ask',
+  TRAY: 'tray',
+  QUIT: 'quit',
+});
+const VALID_CLOSE_BEHAVIORS = new Set(Object.values(CLOSE_BEHAVIOR));
+// 与 build/after-pack.cjs、build/launcher.cs 保持一致的内层主程序文件名后缀约定。
+const LAUNCHER_CORE_SUFFIX = 'Core.exe';
 const DEFAULT_PORT_OFFSET = 10000;
 const HEALTH_POLL_INTERVAL_MS = 4000;
 const LOCAL_PROBE_TIMEOUT_MS = 350;
@@ -26,6 +35,7 @@ let win = null;
 let tray = null;
 let isQuitting = false;
 let closeDialogOpen = false;
+let rendererReady = false;
 
 // 运行时状态集中在这里，渲染进程只通过 IPC 读取快照，避免跨模块修改隐式状态。
 let frpcProc = null;
@@ -123,8 +133,9 @@ const EMPTY_CFG = {
   authToken: '',
   portOffset: DEFAULT_PORT_OFFSET,
   allowedPortRange: '',
-  autoRestoreOnStart: true,
+  autoRestoreOnStart: false,
   launchAtLogin: false,
+  closeBehavior: CLOSE_BEHAVIOR.ASK,
   paused: false,
   tunnels: [],
 };
@@ -154,7 +165,7 @@ function normalizePortOffset(value, fallback = DEFAULT_PORT_OFFSET) {
   return Number.isInteger(parsed) ? parsed : fallback;
 }
 
-// 解析可选的服务器允许公网端口段（例如 "10000-20000" 或 "6000-7000, 10000-20000"）。
+// 解析可选的服务器允许公网端口段（例如 "10000-20000"）。
 function parseAllowedPortRanges(raw) {
   const text = String(raw || '').trim();
   if (!text) return { ok: true, ranges: [], normalized: '' };
@@ -163,7 +174,7 @@ function parseAllowedPortRanges(raw) {
   for (const token of tokens) {
     const match = /^(\d+)(?:-(\d+))?$/.exec(token);
     if (!match) {
-      return { ok: false, ranges: [], error: `允许端口范围格式错误「${token}」，请使用如 10000-20000 或 6000-7000, 10000-20000` };
+      return { ok: false, ranges: [], error: `允许端口范围格式错误「${token}」，请使用如 10000-20000` };
     }
     const start = Number(match[1]);
     const end = match[2] !== undefined ? Number(match[2]) : start;
@@ -217,8 +228,9 @@ function normalizeCfg(input = {}, base = DEFAULT_CFG) {
       normalizePortOffset(fallback.portOffset, DEFAULT_PORT_OFFSET),
     ),
     allowedPortRange: parsedRanges.ok ? parsedRanges.normalized : String(merged.allowedPortRange || '').trim(),
-    autoRestoreOnStart: typeof merged.autoRestoreOnStart === 'boolean' ? merged.autoRestoreOnStart : true,
+    autoRestoreOnStart: typeof merged.autoRestoreOnStart === 'boolean' ? merged.autoRestoreOnStart : false,
     launchAtLogin: typeof merged.launchAtLogin === 'boolean' ? merged.launchAtLogin : false,
+    closeBehavior: VALID_CLOSE_BEHAVIORS.has(merged.closeBehavior) ? merged.closeBehavior : CLOSE_BEHAVIOR.ASK,
     paused: Boolean(merged.paused),
     tunnels: Array.isArray(merged.tunnels)
       ? merged.tunnels.map(normalizeTunnel)
@@ -937,14 +949,22 @@ function stopFrpc() {
   return { ok: true, status: status() };
 }
 
-// 同步 Windows 开机自启配置（静默最小化到托盘）。
+// 同步 Windows 开机自启配置（静默最小化到托盘；若经过兼容启动器运行则指向外层启动器）。
 function applyLaunchAtLogin(enabled) {
   if (typeof app.setLoginItemSettings !== 'function') return;
   try {
-    app.setLoginItemSettings({
+    const settings = {
       openAtLogin: Boolean(enabled),
       args: enabled ? ['--silent'] : [],
-    });
+    };
+    if (typeof process !== 'undefined' && process.execPath
+      && process.execPath.toLowerCase().endsWith(LAUNCHER_CORE_SUFFIX.toLowerCase())) {
+      const launcherExe = `${process.execPath.slice(0, -LAUNCHER_CORE_SUFFIX.length)}.exe`;
+      if (fs.existsSync(launcherExe)) {
+        settings.path = launcherExe;
+      }
+    }
+    app.setLoginItemSettings(settings);
   } catch (error) {
     pushLog(`[warn] 更新开机自启失败: ${error.message}`);
   }
@@ -1029,10 +1049,67 @@ function ensureTray() {
   return true;
 }
 
-// 所有窗口关闭操作统一询问，取消或 Esc 保留窗口，重复点击不叠加弹窗。
+// 持久化记住用户的关闭方式偏好（仅在动作有效可执行时调用，避免托盘不可用时写死设置）。
+function rememberCloseBehavior(action) {
+  try {
+    const cfg = loadCfg();
+    cfg.closeBehavior = action;
+    saveCfg(cfg);
+  } catch (error) {
+    pushLog(`[warn] 记住关闭方式失败: ${error.message}`);
+  }
+}
+
+// 执行用户选择的关闭动作（最小化到托盘 / 直接退出 / 取消），支持按需记住选择。
+function applyCloseChoice(action, { remember = false } = {}) {
+  closeDialogOpen = false;
+  if (isQuitting || !win || win.isDestroyed()) return { ok: true };
+
+  if (action === CLOSE_BEHAVIOR.TRAY) {
+    // 必须先确认系统托盘可用再持久化记住选择，防止托盘失败后永久锁死无法弹窗退出。
+    if (!ensureTray()) {
+      return { ok: false, msg: '系统托盘不可用，窗口将保持打开' };
+    }
+    if (remember) rememberCloseBehavior(CLOSE_BEHAVIOR.TRAY);
+    win.setSkipTaskbar(true);
+    win.hide();
+    stopHealthPolling();
+    return { ok: true };
+  }
+  if (action === CLOSE_BEHAVIOR.QUIT) {
+    if (remember) rememberCloseBehavior(CLOSE_BEHAVIOR.QUIT);
+    app.quit();
+    return { ok: true };
+  }
+  return { ok: true };
+}
+
+// 所有窗口关闭操作统一走这里：
+// 若已在设置或弹窗中记住了“最小化到托盘 / 直接退出”，则跳过弹窗直接执行；
+// 否则优先弹出苹果极简风内嵌关闭弹窗（页面未就绪时自动回退系统弹窗）。
 async function requestClose() {
   if (isQuitting || closeDialogOpen || !win || win.isDestroyed()) return;
+  const cfg = loadCfg();
+  if (cfg.closeBehavior === CLOSE_BEHAVIOR.TRAY || cfg.closeBehavior === CLOSE_BEHAVIOR.QUIT) {
+    applyCloseChoice(cfg.closeBehavior);
+    return;
+  }
+
   closeDialogOpen = true;
+
+  if (rendererReady) {
+    // 窗口处于最小化或隐藏态时先还原并聚焦，确保内嵌关闭确认弹窗可见且不会锁死后续关闭操作。
+    win.setSkipTaskbar(false);
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) win.show();
+    win.focus();
+    sendToRenderer('win:closePrompt', {
+      running: isRunning(),
+      enabledCount: getEnabledTunnels(cfg).length,
+    });
+    return;
+  }
+
   try {
     const { response } = await dialog.showMessageBox(win, {
       type: 'question',
@@ -1044,34 +1121,27 @@ async function requestClose() {
       cancelId: 2,
       noLink: true,
     });
-    if (isQuitting || !win || win.isDestroyed()) return;
-    if (response === 0) {
-      if (ensureTray()) {
-        win.setSkipTaskbar(true);
-        win.hide();
-        stopHealthPolling();
-      }
-    } else if (response === 1) {
-      app.quit();
-    }
+    if (response === 0) applyCloseChoice(CLOSE_BEHAVIOR.TRAY);
+    else if (response === 1) applyCloseChoice(CLOSE_BEHAVIOR.QUIT);
+    else applyCloseChoice('cancel');
   } catch (error) {
+    closeDialogOpen = false;
     if (!isQuitting) {
       showMainWindow();
       pushLog(`[error] 关闭窗口失败: ${error.message}`);
       dialog.showErrorBox('无法关闭窗口', `操作未完成，请重试。\n${error.message}`);
     }
-  } finally {
-    closeDialogOpen = false;
   }
 }
 
 function createWin({ show = true } = {}) {
+  rendererReady = false;
   const iconFile = path.join(__dirname, 'build', 'icon.png');
   win = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    minWidth: 880,
-    minHeight: 620,
+    width: 860,
+    height: 660,
+    minWidth: 720,
+    minHeight: 540,
     show,
     frame: false,
     backgroundColor: '#f5f5f7',
@@ -1091,6 +1161,8 @@ function createWin({ show = true } = {}) {
   });
   win.on('closed', () => {
     stopHealthPolling();
+    rendererReady = false;
+    closeDialogOpen = false;
     win = null;
   });
   // Windows 注销或关机时不弹窗阻塞，并清理正在运行的 frpc。
@@ -1142,20 +1214,22 @@ async function handleToggleTunnel(id, nextEnabled) {
   }
 
   const desired = Boolean(nextEnabled);
-  const wasPaused = Boolean(cfg.paused) && !isRunning();
+  const notRunning = !isRunning();
+  const hasOtherEnabled = cfg.tunnels.some(item => item.id !== id && item.enabled);
+  const wasPausedOrStandby = notRunning && (Boolean(cfg.paused) || hasOtherEnabled);
   const nextCfg = {
     ...cfg,
     tunnels: cfg.tunnels.map(item => ({ ...item })),
   };
 
-  if (wasPaused && desired) {
-    // 全部暂停状态下直接点开某条映射：解除全局暂停，其余条先置为关闭，仅启动刚点的这一条。
+  if (wasPausedOrStandby && desired) {
+    // 全局未运行（暂停或刚打开未自动启动）时直接点开某条映射：只启动刚点的这一条，不连带启动其余待机条。
     nextCfg.paused = false;
     nextCfg.tunnels.forEach(item => {
       item.enabled = item.id === id;
     });
-  } else if (wasPaused && !desired) {
-    // 全部暂停状态下关闭某条待恢复映射：仅从待恢复清单移出。
+  } else if (wasPausedOrStandby && !desired) {
+    // 全局未运行时关闭某条待恢复映射：仅从待恢复清单移出。
     nextCfg.tunnels.forEach(item => {
       if (item.id === id) item.enabled = false;
     });
@@ -1255,7 +1329,9 @@ async function handleUpsertTunnel(inputTunnel, options = {}) {
   const affectsActive = isNew
     ? Boolean(savedItem && savedItem.enabled)
     : Boolean((prevItem && prevItem.enabled) || (savedItem && savedItem.enabled));
-  const needsSync = !saved.paused && affectsActive;
+  // 只有新建并显式开启，或 frpc 正在运行且改动波及活跃映射时才同步运行态；
+  // 待机未运行时编辑规则仅保存配置，绝不自动拉起 frpc。
+  const needsSync = !saved.paused && affectsActive && (isNew || isRunning());
   const synced = needsSync ? await syncRuntime(saved) : { ok: true, action: 'saved', status: broadcastStatus(saved) };
   return {
     ok: synced.ok,
@@ -1303,9 +1379,11 @@ async function handleDeleteTunnel(id) {
   if (getEnabledTunnels(nextCfg).length === 0) nextCfg.paused = false;
 
   const saved = saveCfg(nextCfg);
-  const synced = (target.enabled || isRunning())
+  // 仅当 frpc 正在运行且删除了活跃规则时才同步运行态（热重载移除或关闭最后一条）；
+  // 待机态删除或删除已关闭规则仅保存配置，不拉起也不打扰运行中隧道。
+  const synced = (isRunning() && target.enabled)
     ? await syncRuntime(saved)
-    : { ok: true, action: 'deleted', status: status(saved) };
+    : { ok: true, action: 'deleted', status: broadcastStatus(saved) };
   return { ok: synced.ok, msg: synced.msg, cfg: saved, status: synced.status };
 }
 
@@ -1405,6 +1483,8 @@ ipcMain.handle('clipboard:write', (_event, text) => {
   return false;
 });
 
+ipcMain.handle('win:closeAction', (_event, action, remember) => applyCloseChoice(action, { remember: Boolean(remember) }));
+ipcMain.on('win:rendererReady', () => { rendererReady = true; });
 ipcMain.on('win:min', () => win && win.minimize());
 ipcMain.on('win:max', () => win && (win.isMaximized() ? win.unmaximize() : win.maximize()));
 ipcMain.on('win:close', () => win && win.close());
